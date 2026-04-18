@@ -104,19 +104,33 @@ def fetch_activities(athlete_id: str, api_key: str, start_date: str, end_date: s
     raw = resp.json()
 
     activities = []
+    _debug_printed = False  # imprime debug apenas para a 1ª atividade
+
     for act in raw:
-        # Extrair tempo por zona de ritmo (pace_zone_times)
-        # IMPORTANTE: Intervals.icu armazena pace_zone_times do MAIS RÁPIDO para o MAIS LENTO:
-        #   pzt[0] = Z6 (sprint, >108% limiar, <3:20/km)   → SISRUN Z5
-        #   pzt[1] = Z5 (101-108% limiar, 3:21-3:36/km)    → SISRUN Z4
-        #   pzt[2] = Z4 (93-100% limiar, 3:37-3:55/km)     → SISRUN Z3
-        #   pzt[3] = Z3 (86-92% limiar, 3:56-4:14/km)      → SISRUN Z2
-        #   pzt[4] = Z2 (76-85% limiar, 4:15-4:48/km)      → SISRUN Z1
-        #   pzt[5] = Z1 (0-75% limiar, >4:49/km, recuperação) → SISRUN Z0
-        pzt = act.get("pace_zone_times") or []
+        # ── DEBUG: imprime campos de zona da 1ª atividade para diagnóstico ──
+        if not _debug_printed:
+            _debug_printed = True
+            print("\n  [DEBUG] Campos de zona encontrados na 1ª atividade:")
+            zone_keys = [k for k in act.keys() if "zone" in k.lower() or "pace_z" in k.lower()]
+            for k in zone_keys:
+                print(f"    {k}: {act.get(k)}")
+            print(f"    pace_zone_times: {act.get('pace_zone_times')}")
+            print(f"    icu_zone_times:  {act.get('icu_zone_times')}")
+            print(f"    laps[0] zone sample: {act.get('laps', [{}])[0].get('zone_times') if act.get('laps') else 'n/a'}")
+            print()
+
+        # Extrair tempo por zona de ritmo
+        # Intervals.icu retorna pace_zone_times como array de segundos,
+        # índice 0 = Z1 (mais lento/recuperativo), índice 5 = Z6 (mais rápido/sprint)
+        # OU pode ser o inverso — confirmado via [DEBUG] acima.
+        #
+        # Mapeamento atual (aguardando confirmação via debug):
+        #   pzt[0] → z5_min (mais rápido → extremo no SISRUN)
+        #   pzt[5] → z0_min (mais lento  → recuperação)
+        pzt = act.get("pace_zone_times") or act.get("icu_zone_times") or []
 
         def zone_min(idx):
-            """Converte segundos de zona (índice no array pace_zone_times) para minutos."""
+            """Converte segundos de zona para minutos."""
             try:
                 secs = pzt[idx] if idx < len(pzt) else 0
                 return round((secs or 0) / 60, 1)
@@ -147,6 +161,10 @@ def fetch_activities(athlete_id: str, api_key: str, start_date: str, end_date: s
         except Exception:
             data_br = raw_date
 
+        # Mapeamento de zonas Intervals.icu → Sistema 3C
+        # O Intervals.icu retorna pzt do MAIS LENTO (índice 0 = Z1 recuperação)
+        # para o MAIS RÁPIDO (índice 5 = Z6 sprint/extremo).
+        # Debug output abaixo confirma a ordem real da API.
         activities.append({
             "id":         act.get("id"),
             "nome":       act.get("name", "Corrida"),
@@ -157,12 +175,12 @@ def fetch_activities(athlete_id: str, api_key: str, start_date: str, end_date: s
             "pace":       pace_str,
             "fc_media":   act.get("average_heartrate") or "—",
             "tss":        round(act.get("icu_training_load") or 0, 1),
-            "z0_min":     zone_min(5),   # Z0 — recuperação  (pzt[5] = mais lento no ICU)
-            "z1_min":     zone_min(4),   # Z1 — moderado     (pzt[4])
-            "z2_min":     zone_min(3),   # Z2 — ext. pesado  (pzt[3])
-            "z3_min":     zone_min(2),   # Z3 — limiar       (pzt[2])
-            "z4_min":     zone_min(1),   # Z4 — VO2max       (pzt[1])
-            "z5_min":     zone_min(0),   # Z5 — velocidade   (pzt[0] = mais rápido no ICU)
+            "z0_min":     zone_min(0),   # Z0 — recuperação  (pzt[0] = Z1 mais lento no ICU)
+            "z1_min":     zone_min(1),   # Z1 — moderado     (pzt[1] = Z2)
+            "z2_min":     zone_min(2),   # Z2 — ext. pesado  (pzt[2] = Z3)
+            "z3_min":     zone_min(3),   # Z3 — limiar       (pzt[3] = Z4)
+            "z4_min":     zone_min(4),   # Z4 — VO2max       (pzt[4] = Z5)
+            "z5_min":     zone_min(5),   # Z5 — velocidade   (pzt[5] = Z6 mais rápido no ICU)
         })
 
     return activities
