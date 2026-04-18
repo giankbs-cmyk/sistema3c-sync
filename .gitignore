@@ -1,0 +1,9 @@
+# Credenciais da conta de serviço — NUNCA commitar
+sistema-3c-credentials.json
+*-credentials.json
+*.json.key
+
+# Python
+__pycache__/
+*.pyc
+.env

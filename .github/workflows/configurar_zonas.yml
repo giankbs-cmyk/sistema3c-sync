@@ -1,0 +1,46 @@
+name: Configurar Zonas → Intervals.icu
+
+on:
+  # Acionado manualmente pelo GitHub
+  workflow_dispatch:
+    inputs:
+      atleta:
+        description: "Nome do atleta (conforme atletas_intervals.json)"
+        required: true
+        default: ""
+      dry_run:
+        description: "Apenas prévia, sem salvar (true/false)"
+        required: false
+        default: "false"
+
+jobs:
+  configurar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Instalar dependências
+        run: pip install requests
+
+      - name: Configurar zonas (dry-run)
+        if: ${{ github.event.inputs.dry_run == 'true' }}
+        run: |
+          python configurar_zonas.py --atleta "${{ github.event.inputs.atleta }}" --dry-run
+
+      - name: Configurar zonas (real)
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          python configurar_zonas.py --atleta "${{ github.event.inputs.atleta }}"
+
+      - name: Resultado
+        if: always()
+        run: echo "Concluído em $(date '+%d/%m/%Y %H:%M')"

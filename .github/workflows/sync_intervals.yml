@@ -1,0 +1,56 @@
+name: Sync Intervals.icu → Sistema 3C
+
+on:
+  # Executa todo dia à meia-noite horário de Brasília (03h UTC)
+  schedule:
+    - cron: "0 3 * * *"
+
+  # Permite acionar manualmente pelo GitHub
+  workflow_dispatch:
+    inputs:
+      dias:
+        description: "Dias para trás (padrão: 14)"
+        required: false
+        default: "14"
+      atleta:
+        description: "Nome do atleta específico (deixe vazio para todos)"
+        required: false
+        default: ""
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Instalar dependências
+        run: pip install gspread google-auth requests
+
+      - name: Rodar sync (todos os atletas)
+        if: ${{ github.event.inputs.atleta == '' }}
+        env:
+          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
+        run: |
+          DIAS=${{ github.event.inputs.dias || '14' }}
+          python intervals_sync.py --dias $DIAS
+
+      - name: Rodar sync (atleta específico)
+        if: ${{ github.event.inputs.atleta != '' }}
+        env:
+          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
+        run: |
+          DIAS=${{ github.event.inputs.dias || '14' }}
+          python intervals_sync.py --atleta "${{ github.event.inputs.atleta }}" --dias $DIAS
+
+      - name: Resultado
+        if: always()
+        run: echo "Sync finalizado em $(date '+%d/%m/%Y %H:%M')"

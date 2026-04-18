@@ -1,0 +1,16 @@
+{
+  "_instrucoes": {
+    "como_adicionar": "Para cada atleta no Intervals.icu, adicione uma entrada com: intervals_id (ex: i123456), api_key (chave da API gerada no perfil do atleta), tab_nome (nome exato da aba na planilha treinos_completos)",
+    "onde_achar_id": "Intervals.icu → Configurações → Desenvolvedor → Athlete ID",
+    "onde_achar_api_key": "Intervals.icu → Configurações → Desenvolvedor → API Key",
+    "tab_nome": "Deve ser EXATAMENTE igual ao nome da aba na planilha Google Sheets"
+  },
+
+  "Gian": {
+    "intervals_id": "i558275",
+    "api_key": "5xcghtmbage55lwajruj9mcv3",
+    "tab_nome": "Gian",
+    "ativo": true,
+    "obs": "Conta do treinador — usado para teste inicial"
+  }
+}
